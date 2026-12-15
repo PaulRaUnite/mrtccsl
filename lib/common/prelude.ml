@@ -19,8 +19,11 @@ let ( and* ) x y =
   Some (x, y)
 ;;
 
-(** Raise exception with the given format string and parameters. *)
+(** Raises an exception with the given format string and parameters. *)
 let failwithf f = Printf.ksprintf failwith f
+
+(** Expection indicating unreachable code. *)
+exception Unreachable
 
 (** Reads whole file into a string. *)
 let read_to_string filename =
@@ -792,6 +795,7 @@ module Hashtbl = struct
     let v = find_opt tbl key |> Option.value ~default in
     replace tbl key (f v)
   ;;
+
   let entry_mut ~default f key tbl =
     let v = find_opt tbl key |> Option.value_mut ~default in
     replace tbl key (f v)
@@ -1017,6 +1021,15 @@ module Array = struct
     let len = length arr in
     let i = Random.int len in
     arr.(i)
+  ;;
+
+  let iteri2 f a b =
+    if length a <> length b
+    then invalid_arg "Array.iteri2: arrays must have the same length"
+    else
+      for i = 0 to length a - 1 do
+        f i (unsafe_get a i) (unsafe_get b i)
+      done
   ;;
 end
 

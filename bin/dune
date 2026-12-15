@@ -1,7 +1,7 @@
 (executable
  (public_name ccsl+)
  (name ccslplus)
- (modules ccslplus aux reaction reaction2 reaction_check simulate simulate2 convert check trace filter viewgraph debug compare viewdiagram view conform)
+ (modules ccslplus aux reaction reaction2 reaction_check simulate simulate2 convert check trace filter viewgraph debug compare viewdiagram view conform histogram)
  (libraries mrtccsl common domainslib mrtccslparsing cmdliner dune-build-info causeEffect))
 
 (executable
@@ -9,6 +9,12 @@
  (name exec)
  (modules exec)
  (libraries mrtccsl common domainslib))
+
+(executable
+ (public_name safety)
+ (name safety)
+ (modules safety aux)
+ (libraries common cmdliner dune-build-info))
 
 
 (env

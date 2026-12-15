@@ -13,9 +13,8 @@ module Make (Bins : Map.S) = struct
   let map f m = Bins.fold (fun bin freq new_hist -> add (f bin) freq new_hist) m empty
   let bins_cardinal m = Bins.cardinal m
   let sample_cardinal m = Bins.fold (fun _ freq sum -> freq + sum) m 0
+  let to_seq m = Bins.to_seq m
 end
-
-let frequency_column_name = "frequency"
 
 module type S = sig
   type t
@@ -27,40 +26,86 @@ module type S = sig
   val sum : t -> t -> t
   val bin_to_string : bin -> string
   val bin_of_string : string -> bin
-  val column_name : string
+  val bin_column_name : string
+  val frequency_column_name : string
   val fold : (bin -> int -> 'acc -> 'acc) -> t -> 'acc -> 'acc
   val map : (bin -> bin) -> t -> t
   val bins_cardinal : t -> int
   val sample_cardinal : t -> int
+  val to_seq : t -> (bin * int) Seq.t
 end
 
-let write (module F : S) ch histogram =
-  let ch = Csv.to_channel ch in
-  Csv.output_record ch [ F.column_name; frequency_column_name ];
-  ignore
-  @@ F.fold
-       (fun bin freq ch ->
-          Csv.output_record ch [ F.bin_to_string bin; Integer.to_string freq ];
-          ch)
-       histogram
-       ch
-;;
+module IntIO = struct
+  let write (module F : S) ch freqs =
+    let ch = Csv.to_channel ch in
+    Csv.output_record ch [ F.bin_column_name; F.frequency_column_name ];
+    ignore
+    @@ F.fold
+         (fun bin freq ch ->
+            Csv.output_record ch [ F.bin_to_string bin; Integer.to_string freq ];
+            ch)
+         freqs
+         ch
+  ;;
 
-let load (module F : S) ch =
-  let ch = Csv.of_channel ~has_header:true ch in
-  let header = Csv.Rows.header ch in
-  if header = []
-  then failwith "Frequency.load: no header"
-  else
-    Csv.Rows.fold_left
-      ~f:(fun hist row ->
-        let bin = F.bin_of_string @@ Csv.Row.find row F.column_name in
-        let freq = Integer.of_string @@ Csv.Row.find row frequency_column_name in
-        (* very thin moment: in case the bin numbers are not saved exactly (rationals->decimals), F.insert would rewrite the values, thus we use F.add here *)
-        F.add bin freq hist)
-      ~init:F.empty
-      ch
-;;
+  let load (module F : S) ch =
+    let ch = Csv.of_channel ~has_header:true ch in
+    let header = Csv.Rows.header ch in
+    if header = []
+    then failwith "Frequency.load: no header"
+    else
+      Csv.Rows.fold_left
+        ~f:(fun hist row ->
+          let bin = F.bin_of_string @@ Csv.Row.find row F.bin_column_name in
+          let freq = Integer.of_string @@ Csv.Row.find row F.frequency_column_name in
+          F.add bin freq hist)
+        ~init:F.empty
+        ch
+  ;;
+end
+
+module RatIO = struct
+  let write (module F : S) ch freqs =
+    let ch = Csv.to_channel ch in
+    Csv.output_record ch [ F.bin_column_name; F.frequency_column_name ];
+    let samples = F.sample_cardinal freqs in
+    ignore
+    @@ F.fold
+         (fun bin freq ch ->
+            Csv.output_record
+              ch
+              [ F.bin_to_string bin; Rational.(to_string (of_pair (freq, samples))) ];
+            ch)
+         freqs
+         ch
+  ;;
+
+  let load (module F : S) ch =
+    let ch = Csv.of_channel ~has_header:true ch in
+    let header = Csv.Rows.header ch in
+    if header = []
+    then failwith "Frequency.load: no header"
+    else (
+      let records, lcm =
+        Csv.Rows.fold_left
+          ~f:(fun (records, lcm) row ->
+            let bin = F.bin_of_string @@ Csv.Row.find row F.bin_column_name in
+            let freq = Rational.of_string @@ Csv.Row.find row F.frequency_column_name in
+            let denom = Rational.get_den freq in
+            let lcm = Mpzf.lcm denom lcm in
+            (bin, freq) :: records, lcm)
+          ~init:([], Mpzf.of_int 1)
+          ch
+      in
+      let lcm = Rational.of_mpz lcm in
+      List.fold_left
+        (fun hist (bin, prob) ->
+           let freq = Rational.(to_int (prob * lcm)) in
+           F.add bin freq hist)
+        F.empty
+        records)
+  ;;
+end
 
 module type MeanN = sig
   include Interface.Number.Field
@@ -104,7 +149,8 @@ module Discrete = struct
   module Bins = Map.Make (Integer)
   include Make (Bins)
 
-  let column_name = "bin(Z)"
+  let bin_column_name = "bin(Z)"
+  let frequency_column_name = "frequency"
   let bin_to_string = Integer.to_string
   let bin_of_string = Integer.of_string
 
@@ -121,7 +167,8 @@ module ContinuousDecimal = struct
   module Bins = Map.Make (Rational)
   include Make (Bins)
 
-  let column_name = "bin(Z.N)"
+  let bin_column_name = "bin(Z.N)"
+  let frequency_column_name = "frequency"
   let bin_to_string = Rational.to_string
   let bin_of_string = Rational.of_string
 
@@ -139,7 +186,8 @@ end
 module ContinuousExact = struct
   include ContinuousDecimal
 
-  let column_name = "bin(Q)"
+  let bin_column_name = "bin(Q)"
+  let frequency_column_name = "frequency"
   let bin_to_string = Rational.to_exact_string
   let bin_of_string = Rational.of_exact_string
 end

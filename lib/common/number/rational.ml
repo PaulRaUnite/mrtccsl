@@ -33,6 +33,57 @@ let t_of_sexp sexp =
   of_frac x y
 ;;
 
+let to_fix_point_string ~resolution =
+  if resolution < 0
+  then raise (Invalid_argument "Q.to_fix_point_string : resolution < 0")
+  else (
+    let pow_base = Mpz.init () in
+    Mpz.ui_pow_ui pow_base 10 resolution;
+    let zero_str = Printf.sprintf " 0.%s" @@ String.make resolution '0' in
+    fun x ->
+      if Mpqf.cmp_int x 0 = 0
+      then zero_str
+      else (
+        let nom, denom = to_mpzf2 x in
+        let sign_str =
+          match Mpz.sgn nom with
+          | 0 -> " "
+          | 1 -> "+"
+          | -1 -> "-"
+          | _ -> raise Unreachable
+        in
+        let nom = Mpzf.mul (Mpzf.abs nom) pow_base in
+        let whole = Mpzf.fdiv_q nom denom in
+        let digits = Mpz.to_string whole in
+        let len = String.length digits in
+        (* Pad with leading zeros if the value is smaller than 1.0 *)
+        let missing_whole_digits = Int.sub resolution len in
+        if missing_whole_digits >= 0
+        then (
+          let padded = String.make missing_whole_digits '0' ^ digits in
+          Printf.sprintf "%s0.%s" sign_str padded)
+        else (
+          let split = Int.neg missing_whole_digits in
+          Printf.sprintf
+            "%s%s.%s"
+            sign_str
+            (String.sub digits 0 split)
+            (String.sub digits split resolution))))
+;;
+
+let%test_unit "fix point string" =
+  let open Ppx_compare_lib.Builtin in
+  [%test_eq: string] (to_fix_point_string ~resolution:9 zero) " 0.000000000";
+  [%test_eq: string] (to_fix_point_string ~resolution:3 zero) " 0.000";
+  [%test_eq: string] (to_fix_point_string ~resolution:9 (of_frac 1 1000)) "+0.001000000";
+  [%test_eq: string]
+    (to_fix_point_string ~resolution:9 (of_frac (-3) 1000))
+    "-0.003000000";
+  [%test_eq: string]
+    (to_fix_point_string ~resolution:9 (of_frac 3333333 1000000))
+    "+3.333333000"
+;;
+
 (*TODO: lossy convertion, but low priority*)
 let t_to_string x = Printf.sprintf "%f" (to_float x)
 let to_string = t_to_string

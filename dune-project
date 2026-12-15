@@ -26,7 +26,7 @@
   "MRTCCSL stands for Modular Real-Time Clock Constraint Specification Language. It is an extension to CCSL that is used to describe events and their relations in a system. In this project we provide simulator and partial analysis of such specifications implementing real-time and module extentions.")
  (depends
   (ocaml
-   (>= 5.3.0))
+   (>= 5.5.2))
   (dune :with-build)
   (menhir
    (= 20260209))
@@ -88,7 +88,9 @@
   (unionFind
    (= 20260226))
   (mlgmpidl
-   (= 1.3.0)))
+   (= 1.3.0))
+  (sek
+   (= 20260619)))
  (tags
   (simulation
    "model checking"

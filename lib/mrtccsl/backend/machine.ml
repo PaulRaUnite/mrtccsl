@@ -876,7 +876,7 @@ module Diagram = struct
     ;;
 
     let accept_trace (acceptors : repr) (trace : trace)
-      : ( state array * Diagram.parameter_samples
+      : ( (bool VarMap.t, Rational.t) Trace.step * state array * Diagram.parameter_samples
           , (state * Diagram.atom_satisfaction_index option) array )
           result
           Seq.t
@@ -889,7 +889,7 @@ module Diagram = struct
           var
       in
       Seq.scanr
-        (fun (states, _) step ->
+        (fun (_, states, _) step ->
            let results =
              Array.map2 (fun r s -> Acceptance.transit r s step) acceptors states
            in
@@ -906,7 +906,7 @@ module Diagram = struct
                  (VarMap.empty, VarMap.empty)
                  results
              in
-             Ok (states, params))
+             Ok (step, states, params))
            else
              Error
                (Array.map
@@ -914,7 +914,10 @@ module Diagram = struct
                     | Ok (state, _) -> state, None
                     | Error (state, index) -> state, Some index)
                   results))
-        (Ok (states, (VarMap.empty, VarMap.empty)))
+        (Ok
+           ( Trace.{ label = VarMap.empty; time = Rational.minus_one }
+           , states
+           , (VarMap.empty, VarMap.empty) ))
         trace
     ;;
 

@@ -4,7 +4,7 @@ open Prelude
 module Discrete = struct
   include Frequency.Discrete
 
-  let load = Frequency.load (module Frequency.Discrete)
+  let load = Frequency.IntIO.load (module Frequency.Discrete)
 end
 
 module type N = sig
@@ -21,7 +21,7 @@ exception FileNotFound of string
 
 module Binned (F : Frequency.S) (N : N with type t = F.bin) = struct
   type t =
-    | Normalized of
+    | WithBins of
         { resolution : N.t
         ; freqs : F.t
         }
@@ -31,17 +31,35 @@ module Binned (F : Frequency.S) (N : N with type t = F.bin) = struct
     bin
   ;;
 
-  let empty resolution = Normalized { resolution; freqs = F.empty }
+  let empty resolution = WithBins { resolution; freqs = F.empty }
 
   let of_freq resolution freqs =
     let freqs = F.map (normalize_bin ~resolution) freqs in
-    Normalized { resolution; freqs }
+    WithBins { resolution; freqs }
   ;;
 
-  let load resolution ch =
-    let freqs = Frequency.load (module F) ch in
+  let load_int_freq resolution ch =
+    let freqs = Frequency.IntIO.load (module F) ch in
     of_freq resolution freqs
   ;;
+
+  let load_rat_freq resolution ch =
+    let freqs = Frequency.RatIO.load (module F) ch in
+    of_freq resolution freqs
+  ;;
+
+  let to_seq (WithBins { resolution; freqs }) =
+    Seq.map (fun (bin, freq) -> (bin, resolution), freq) (F.to_seq freqs)
+  ;;
+
+  let to_prob_seq (WithBins { resolution; freqs }) =
+    let samples = F.sample_cardinal freqs in
+    Seq.map
+      (fun (bin, freq) -> (bin, resolution), Number.Rational.of_frac freq samples)
+      (F.to_seq freqs)
+  ;;
+
+  let freqs (WithBins {freqs;_}) = freqs 
 
   (* let truncate = ()
   let rvs () = () *)
@@ -53,7 +71,7 @@ module Binned (F : Frequency.S) (N : N with type t = F.bin) = struct
           ; resolution : N.t
           }
 
-    let make (Normalized { resolution; freqs }) =
+    let make (WithBins { resolution; freqs }) =
       let total_samples = F.sample_cardinal freqs in
       let sample_map = Array.make total_samples N.zero in
       ignore
@@ -77,9 +95,17 @@ module Binned (F : Frequency.S) (N : N with type t = F.bin) = struct
       N.add bin sub_bin
     ;;
 
-    let load filename resolution =
+    let load_int_freq filename resolution =
       let freqs =
-        try load resolution (open_in filename) with
+        try load_int_freq resolution (open_in filename) with
+        | Not_found -> raise (FileNotFound filename)
+      in
+      make freqs
+    ;;
+
+    let load_rat_freq filename resolution =
+      let freqs =
+        try load_rat_freq resolution (open_in filename) with
         | Not_found -> raise (FileNotFound filename)
       in
       make freqs
@@ -91,7 +117,7 @@ module Binned (F : Frequency.S) (N : N with type t = F.bin) = struct
         @@ List.rev
         @@ Array.fold_left
              (fun l bin ->
-                if N.compare lower bin > 1 || N.compare N.(add bin resolution) upper > 1
+                if N.compare lower bin > 0 || N.compare N.(add bin resolution) upper > 0
                 then l
                 else bin :: l)
              []

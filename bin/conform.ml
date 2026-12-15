@@ -28,7 +28,12 @@ let spec_file_arg =
     required
     (* TODO: make it possible to use stdin (need modifications to parsing and its error reporting) *)
     & pos 0 (some non_dir_file) None
-    & info [] ~doc:"Path to specification file. Used to " ~docv:"SPEC")
+    & info
+        []
+        ~doc:
+          "Path to specification file. Used to check traces and derive values for any \
+           free variables."
+        ~docv:"SPEC")
 ;;
 
 let output_dir_arg =
@@ -47,7 +52,7 @@ let resolution_arg =
         ~doc:
           "Histogram resolution written into a modified specification, indicated by \
            $(MODIFIED_HIST)."
-        ~docv:"OUT")
+        ~docv:"RESOLUTION")
 ;;
 
 let modified_hist_spec_arg =
@@ -76,20 +81,27 @@ let modified_norm_spec_arg =
 
 open Interpretation
 
-let insert_sample (module H : Frequency.S) acc (samples : H.bin Diagram.sample VarMap.t) =
+let add_samples
+      (module H : Frequency.S)
+      acc
+      (sample_map : ('a * H.bin Diagram.sample) Dynarray.t VarMap.t)
+  =
   VarMap.merge
-    (fun _ hist sample ->
-       match hist, sample with
-       | Some hist, Some (Diagram.Sample sample) -> Some (H.add sample 1 hist)
-       | Some hist, None -> Some hist
-       | None, Some (Diagram.Sample sample) -> Some (H.add sample 1 H.empty)
-       | None, None -> None)
+    (fun _ hist samples ->
+       let hist = Option.value ~default:H.empty hist in
+       let hist =
+         Option.map_or
+           ~default:hist
+           (fun samples ->
+              Dynarray.fold_left
+                (fun hist (_, Diagram.Sample sample) -> H.add sample 1 hist)
+                hist
+                samples)
+           samples
+       in
+       Some hist)
     acc
-    samples
-;;
-
-let merge_samples (module H : Frequency.S) acc1 acc2 =
-  VarMap.union (fun _ h1 h2 -> Some (H.sum h1 h2)) acc1 acc2
+    sample_map
 ;;
 
 let mean sum n = Mpfrf.div_ui sum n Mpfr.Near
@@ -141,23 +153,42 @@ let write (module H : Frequency.S) output_dirname params =
   VarMap.iter
     (fun var hist ->
        let filename = filename var in
-       Sys.write_file ~filename (fun file -> Frequency.write (module H) file hist))
+       Sys.write_file ~filename (fun file -> Frequency.IntIO.write (module H) file hist))
     params
 ;;
 
+(** Adds samples of a step to a map of sample arrays with a timestamp. *)
+let sort_out_samples map time params =
+  let map =
+    VarMap.fold
+      (fun var value map ->
+         VarMap.entry_mut
+           ~default:Dynarray.create
+           (fun arr ->
+              Dynarray.add_last arr (time, value);
+              arr)
+           var
+           map)
+      params
+      map
+  in
+  map
+;;
+
 let derive_parameters ~acceptor trace
-  : Frequency.Discrete.t VarMap.t * Frequency.ContinuousExact.t VarMap.t
+  : (Rational.t * int Diagram.sample) Dynarray.t VarMap.t
+    * (Rational.t * Rational.t Diagram.sample) Dynarray.t VarMap.t
   =
   let open Mrtccsl.Backend.Machine.Diagram in
   let check_seq = ParallelAcceptance.accept_trace acceptor trace in
   let r =
     Seq.fold_leftr
-      (fun (intacc, ratacc) r ->
+      (fun (int_samples, rat_samples) r ->
          let open Result.Syntax in
-         let* _, (intparams, ratparams) = r in
+         let* Trace.{ time; _ }, _, (intparams, ratparams) = r in
          Ok
-           ( insert_sample (module Frequency.Discrete) intacc intparams
-           , insert_sample (module Frequency.ContinuousExact) ratacc ratparams ))
+           ( sort_out_samples int_samples time intparams
+           , sort_out_samples rat_samples time ratparams ))
       (Ok (VarMap.empty, VarMap.empty))
       check_seq
   in
@@ -396,11 +427,26 @@ let check_traces
   let spec = Mrtccsl.CCSL.Language.Module.flatten m in
   let acceptor = ParallelAcceptance.of_spec spec in
   let params = List.map (derive_parameters ~acceptor) traces in
+  let q_to_str = Rational.to_fix_point_string ~resolution:9 in
+  let write_samples_into_file ~sample_str i var arr =
+    Option.iter
+      (fun output_dir ->
+         let filename = Printf.sprintf "%s/raw/%s_%i.csv" output_dir var i in
+         Sys.write_file ~filename (fun file ->
+           Printf.fprintf file "time,value\n";
+           Dynarray.iter
+             (fun (time, Diagram.Sample v) ->
+                Printf.fprintf file "%s,%s\n" (q_to_str time) (sample_str v))
+             arr))
+      output_dir
+  in
   let int_params, rat_params =
-    List.fold_left
-      (fun (inttotal, rattotal) (intparams, ratparams) ->
-         ( merge_samples (module Frequency.Discrete) inttotal intparams
-         , merge_samples (module Frequency.ContinuousExact) rattotal ratparams ))
+    List.fold_lefti
+      (fun (int_hists, rat_hists) i (int_samples, rat_samples) ->
+         VarMap.iter (write_samples_into_file ~sample_str:q_to_str i) rat_samples;
+         VarMap.iter (write_samples_into_file ~sample_str:string_of_int i) int_samples;
+         ( add_samples (module Frequency.Discrete) int_hists int_samples
+         , add_samples (module Frequency.ContinuousExact) rat_hists rat_samples ))
       (VarMap.empty, VarMap.empty)
       params
   in

@@ -173,7 +173,9 @@ module Standard = struct
     [ "Q", q; "R", r ]
   ;;
 
-  let queue write read anon : _ system = queue_template (), call "Q" [| write; read; anon |] [||]
+  let queue write read anon : _ system =
+    queue_template (), call "Q" [| write; read; anon |] [||]
+  ;;
 
   (**
   Variable defined as:
@@ -500,8 +502,7 @@ module Semantics (T : Interface.TotalOrder) (E : Event) = struct
       let i, tail = List.uncons crumbs in
       let p = List.nth ps i in
       force_sync tail action p
-    | Nil | Restrict _ | TemplateCall _ | Closure _ | ComputeValue _ ->
-      failwith "sync: unreachable"
+    | Nil | Restrict _ | TemplateCall _ | Closure _ | ComputeValue _ -> raise Unreachable
   ;;
 
   let execute state action_list =

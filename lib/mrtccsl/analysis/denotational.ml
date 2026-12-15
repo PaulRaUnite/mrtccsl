@@ -126,7 +126,7 @@ module NumExpr = struct
       (match exp with
        | Min _ -> [ [ lcond ], r; [ rcond ], l ]
        | Max _ -> [ [ lcond ], l; [ rcond ], r ]
-       | _ -> failwith "unreachable")
+       | _ -> raise Unreachable)
   ;;
 
   (** The rule to unpack zerocond expressions.

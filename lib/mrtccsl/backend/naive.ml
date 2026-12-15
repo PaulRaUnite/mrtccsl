@@ -484,17 +484,11 @@ struct
              ; L.singleton b, next
             |]
         in
-        let t now (l, n') =
+        let t _ (l, n') =
           let _ =
             if L.mem a l
             then (
               let d = current_delay () in
-              Printf.printf
-                "time: %s->%s delay %s label %s\n"
-                (N.to_string now)
-                (N.to_string n')
-                (NI.to_string d)
-                (L.to_string l);
               Heap.add queue (NI.shift_by d n');
               consume_delay ())
           in
@@ -840,7 +834,7 @@ struct
           match constr with
           | Fastest _ -> g_fast, t (fun i -> i > 0)
           | Slowest _ -> g_slow, t (fun i -> i < 0)
-          | _ -> failwith "unreachable"
+          | _ -> raise Unreachable
         in
         let g n =
           let labels = g_without_n () in
@@ -902,7 +896,7 @@ struct
                 | _ -> forbid_more
               in
               lo_guard labels n
-          | _ -> failwith "unreachable"
+          | _ -> raise Unreachable
         in
         let t _ (l, _) =
           let from_test = L.mem from l in
@@ -1218,7 +1212,7 @@ struct
       }
     in
     let automata = clock_automaton :: automata in
-    sync_guards ~debug:true automata now
+    sync_guards ~debug:false automata now
   ;;
 end
 

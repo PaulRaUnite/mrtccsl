@@ -194,7 +194,7 @@ module MakeIO (N : Timestamp) (L : Label) = struct
             | 4 -> "O"
             | 5 -> "^"
             | 6 -> "#"
-            | _ -> failwith "unreachable")
+            | _ -> raise Unreachable)
         in
         let module TMap = Map.Make (struct
             type t = L.E.t * L.E.t * L.E.t * L.E.t
@@ -306,7 +306,7 @@ module MakeIO (N : Timestamp) (L : Label) = struct
               | 6 -> "#"
               | 7 -> "<"
               | 8 -> "v"
-              | _ -> failwith "unreachable"
+              | _ -> raise Unreachable
         in
         let clocks =
           clocks

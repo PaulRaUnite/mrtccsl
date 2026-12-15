@@ -20,6 +20,7 @@ let cmd =
     ; Debug.cmd
     ; Compare.cmd
     ; Conform.cmd
+    ; Histogram.cmd
     ]
 ;;
 
