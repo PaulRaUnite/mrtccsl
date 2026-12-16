@@ -13,7 +13,7 @@ module IO = Common.Trace.MakeIO (Rational) (L)
 
 module React =
   CauseEffect.Reaction.Make
-    (CauseEffect.Extraction.V1.EventEqTransition)
+    (CauseEffect.Extraction.V2.EventEqTransition)
     (struct
       module Place = String
       module Event = String
