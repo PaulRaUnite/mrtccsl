@@ -759,20 +759,20 @@ module Tuple = struct
     compare2 c1 (compare2 c2 (compare2 c3 c4)) (x1, (y1, (z1, w1))) (x2, (y2, (z2, w2)))
   ;;
 
-  let compare_same2 c = compare2 c c
-  let compare_same3 c = compare3 c c c
-  let compare_same4 c = compare4 c c c c
-  let extend2 (x, y) z = x, y, z
-  let extend3 (x, y, z) w = x, y, z, w
-  let all2 (x, y) = x && y
-  let all3 (x, y, z) = x && y && z
-  let any2 (x, y) = x || y
-  let any3 (x, y, z) = x || y || z
-  let list2 (x, y) = [ x; y ]
-  let list3 (x, y, z) = [ x; y; z ]
-  let list4 (x, y, z, w) = [ x; y; z; w ]
-  let to_string2 f (x, y) = Printf.sprintf "(%s, %s)" (f x) (f y)
-  let swap2 (x, y) = y, x
+  let[@inline always] compare_same2 c = compare2 c c
+  let[@inline always] compare_same3 c = compare3 c c c
+  let[@inline always] compare_same4 c = compare4 c c c c
+  let[@inline always] extend2 (x, y) z = x, y, z
+  let[@inline always] extend3 (x, y, z) w = x, y, z, w
+  let[@inline always] all2 (x, y) = x && y
+  let[@inline always] all3 (x, y, z) = x && y && z
+  let[@inline always] any2 (x, y) = x || y
+  let[@inline always] any3 (x, y, z) = x || y || z
+  let[@inline always] list2 (x, y) = [ x; y ]
+  let[@inline always] list3 (x, y, z) = [ x; y; z ]
+  let[@inline always] list4 (x, y, z, w) = [ x; y; z; w ]
+  let[@inline always] to_string2 f (x, y) = Printf.sprintf "(%s, %s)" (f x) (f y)
+  let[@inline always] swap2 (x, y) = y, x
 end
 
 (* module type Entry = sig

@@ -258,14 +258,16 @@ module Network (IDs : Signature.ExtIDs) (Time : Signature.Time) = struct
           true)
         else false
       in
-      let process_step net Trace.{ label; time } =
+      let process_step ?(strict = false) net Trace.{ label; time } =
         let transitions = Events.find_opt label net.event_index in
         match transitions with
         | Some transitions ->
           let instant = label, time in
           if Iarray.exists (try_transition instant) transitions
           then net
-          else raise (InstantNotConsumed instant)
+          else if strict
+          then raise (InstantNotConsumed instant)
+          else net
         | None -> net
       in
       ignore @@ Seq.fold_left process_step network trace;

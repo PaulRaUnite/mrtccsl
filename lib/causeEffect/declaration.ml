@@ -13,9 +13,9 @@ type ('event, 'place, 'chain) statement =
       ; writes : 'event list
       ; reads : 'event list
       } (** Queue variable declaration. *)
-      | Chain of {
-        name: 'chain;
-        alternatives: 'event list list
+  | Chain of
+      { name : 'chain
+      ; alternatives : 'event list list
       } (** Cause-Effect chain declaration. *)
 [@@deriving sexp, compare]
 

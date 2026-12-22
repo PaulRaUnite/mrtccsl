@@ -11,7 +11,9 @@
    ppx_assert
    ppx_sexp_conv
    ppx_compare
-   ppx_deriving.show)))
+   ppx_deriving.show
+   ppx_deriving.map
+   )))
 
 (env
  (dev
