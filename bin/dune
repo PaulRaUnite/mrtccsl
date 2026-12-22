@@ -5,12 +5,6 @@
  (libraries mrtccsl common domainslib mrtccslparsing cmdliner dune-build-info causeEffect))
 
 (executable
- (public_name exec)
- (name exec)
- (modules exec)
- (libraries mrtccsl common domainslib))
-
-(executable
  (public_name safety)
  (name safety)
  (modules safety aux)
