@@ -21,3 +21,8 @@ type ('event, 'place, 'chain) statement =
 
 type ('event, 'place, 'chain) t = ('event, 'place, 'chain) statement list
 [@@deriving sexp, compare]
+
+(** Semantics of ends of causal-effect chains. *)
+type end_semantics =
+  | Early (** Early denotes early cause or effect among equivalent. *)
+  | Late (** Late denotes late cause or effect among equivalent. *)

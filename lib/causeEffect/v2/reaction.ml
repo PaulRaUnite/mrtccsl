@@ -1,11 +1,6 @@
 open Common
 open Prelude
 
-(** Semantics of ends of causal-effect chains. *)
-type end_semantics =
-  | Early (** Early denotes early cause or effect among equivalent. *)
-  | Late (** Late denotes late cause or effect among equivalent. *)
-
 module Make (F : Impl.S) (IDs : Impl.I) (Time : Signature.Time) = struct
   include F (IDs) (Time)
 
@@ -59,6 +54,7 @@ module Make (F : Impl.S) (IDs : Impl.I) (Time : Signature.Time) = struct
 
   (** Filters and maps tokens by selecting chain between the pair of cause and effect (reaction) in the equivalence class and the token. *)
   let select_relevant_tokens ~cause ~conseq ~path =
+    let open Declaration in
     let dep_select =
       match cause with
       | Early -> Token.early_cause_select

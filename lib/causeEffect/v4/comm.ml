@@ -66,20 +66,6 @@ module Pattern = struct
     end
   end
 
-  open Ppx_sexp_conv_lib.Conv
-
-  type 'e t =
-    | Variable of
-        { writers : 'e list
-        ; readers : 'e list
-        }
-    | FIFO of
-        { writers : 'e list
-        ; readers : 'e list
-        ; reset : 'e option
-        }
-  [@@deriving compare, sexp]
-
   (** [make_variable write read] returns a definition of a shared variable for [write] and [read] events. *)
   let make_variable ~writers ~readers : ('e, 'e QueueName.t) network =
     let queue = QueueName.QName { writers; readers; init_size = 1 } in
@@ -149,9 +135,11 @@ module Pattern = struct
   ;;
 
   (** [make pattern] constructs a network that encodes the pattern. *)
-  let make = function
-    | Variable { writers; readers } -> make_variable ~writers ~readers
-    | FIFO { writers; readers; reset } -> make_fifo ~writers ~readers ~reset
+  let of_decl =
+    Declaration.(
+      function
+      | Variable { writers; readers } -> make_variable ~writers ~readers
+      | FIFO { writers; readers; reset } -> make_fifo ~writers ~readers ~reset)
   ;;
 end
 

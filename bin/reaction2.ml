@@ -12,8 +12,7 @@ end
 module IO = Common.Trace.MakeIO (Rational) (L)
 
 module React =
-  CauseEffect.Reaction.Make
-    (CauseEffect.Extraction.V2.EventEqTransition)
+  CauseEffect.V2.Make
     (struct
       module Place = String
       module Event = String
@@ -38,7 +37,7 @@ let load_declaration network_filename =
   let contents = read_to_string network_filename in
   let sexp = Sexplib.Sexp.of_string contents in
   let decl =
-    CauseEffect.Declaration.t_of_sexp
+    CauseEffect.V2.Declaration.t_of_sexp
       String.t_of_sexp
       String.t_of_sexp
       String.t_of_sexp
@@ -170,17 +169,18 @@ let microstep_order_specification_arg =
 ;;
 
 let end_semantics =
+  let open CauseEffect.V2.Declaration in
   let parser = function
-    | "early" -> Ok CauseEffect.Reaction.Early
-    | "late" -> Ok CauseEffect.Reaction.Late
+    | "early" -> Ok Early
+    | "late" -> Ok Late
     | s -> Error (`Msg (Printf.sprintf "wrong end semantics: %s" s))
   and pp ppf x =
     Format.fprintf
       ppf
       "%s"
       (match x with
-       | CauseEffect.Reaction.Early -> "early"
-       | CauseEffect.Reaction.Late -> "late")
+       | Early -> "early"
+       | Late -> "late")
   in
   Arg.conv (parser, pp)
 ;;
@@ -188,7 +188,7 @@ let end_semantics =
 let start_semantics_arg =
   Arg.(
     value
-    & opt end_semantics CauseEffect.Reaction.Early
+    & opt end_semantics CauseEffect.V2.Declaration.Early
     & info
         [ "start" ]
         ~doc:"Selection of chain cause instants from equivalent."
@@ -198,7 +198,7 @@ let start_semantics_arg =
 let finish_semantics_arg =
   Arg.(
     value
-    & opt end_semantics CauseEffect.Reaction.Early
+    & opt end_semantics CauseEffect.V2.Declaration.Early
     & info
         [ "finish" ]
         ~doc:"Selection of chain consequnce instants from equivalent."

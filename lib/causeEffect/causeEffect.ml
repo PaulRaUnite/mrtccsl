@@ -1,7 +1,4 @@
 (** Cause-Effect network definitions and traversal. *)
 
-module Declaration = Declaration
-module Token = Token
-module Signature = Signature
-module Extraction = Extraction
-module Reaction = Reaction
+module V2 = V2
+module V4 = V4
